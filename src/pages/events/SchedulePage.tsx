@@ -36,10 +36,13 @@ export function SchedulePage() {
   }, {});
   const save = useMutation({
     mutationFn: ({ itemId, data }: { itemId?: string; data: Record<string, unknown> }) =>
-      itemId ? apiClient.patch(`/events/${event.id}/schedule/${itemId}`, data) : apiClient.post(`/events/${event.id}/schedule`, data),
-    onSuccess: () => {
+      itemId ? apiClient.patch<ScheduleItem & { guestUpdateEmailsQueued?: number }>(`/events/${event.id}/schedule/${itemId}`, data)
+        : apiClient.post<ScheduleItem & { guestUpdateEmailsQueued?: number }>(`/events/${event.id}/schedule`, data),
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.detail(event.id) });
-      showToast(t('scheduleSaved'));
+      showToast(result.guestUpdateEmailsQueued
+        ? `${t('scheduleSaved')} ${t('guestUpdateEmailsQueued', { count: result.guestUpdateEmailsQueued })}`
+        : t('scheduleSaved'));
       setEditing(undefined);
     },
     onError: (cause) => setError(cause.message),
@@ -77,6 +80,7 @@ export function SchedulePage() {
     } });
   };
   return <div className="space-y-6">
+    {canEdit && event.status === 'PUBLISHED' && <p className="text-sm text-muted-foreground">{t('scheduleGuestUpdateEmailHint')}</p>}
     {canEdit && <div className="flex justify-end"><Button onClick={() => openEditor(null)}><Plus className="size-4" />{t('addScheduleItem')}</Button></div>}
     {!event.schedule.length ? <EmptyState icon={CalendarClock} title={t('scheduleEmpty')} description={t('scheduleEmptyDescription')} /> :
       Object.entries(days).map(([day, items]) => <section key={day}>

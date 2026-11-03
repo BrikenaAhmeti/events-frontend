@@ -14,6 +14,16 @@ const event = {
 } as unknown as EventDetail;
 
 describe('SchedulePage', () => {
+  it('explains shared schedule emails and reports the queued guest count', async () => {
+    server.use(http.patch('http://localhost:3000/api/v1/events/event-a/schedule/item-a', () =>
+      HttpResponse.json({ ...event.schedule[0], guestUpdateEmailsQueued: 1 })));
+    renderApp(<MemoryRouter><Routes><Route element={<Outlet context={{ event: { ...event, status: 'PUBLISHED' } }} />}><Route index element={<SchedulePage />} /></Route></Routes></MemoryRouter>);
+    expect(screen.getByText('Invited guests will automatically receive an email when the shared schedule changes. Staff-only items stay private.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Edit schedule item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save schedule item' }));
+    expect(await screen.findByText('Schedule updated. An update email will be sent to 1 invited guest.')).toBeInTheDocument();
+  });
+
   it('edits and deletes an item while schedule editing remains available during the event', async () => {
     let updated: Record<string, unknown> | undefined;
     let deleted = false;

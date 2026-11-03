@@ -120,7 +120,7 @@ export function EventOverviewPage() {
       const startAt = localDateTimeToUtc(values.startAt, values.timezone);
       const endAt = localDateTimeToUtc(values.endAt, values.timezone);
       if (!startAt || !endAt || endAt <= startAt) throw new Error(t('dateRangeInvalid'));
-      return apiClient.patch<EventDetail>(`/events/${event.id}`, {
+      return apiClient.patch<EventDetail & { guestUpdateEmailsQueued?: number }>(`/events/${event.id}`, {
         ...values,
         venue: values.venue || null,
         venueAddress: values.venueAddress || null,
@@ -138,9 +138,11 @@ export function EventOverviewPage() {
         })),
       });
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.detail(event.id) });
-      showToast(t('updated'));
+      showToast(result.guestUpdateEmailsQueued
+        ? `${t('updated')} ${t('guestUpdateEmailsQueued', { count: result.guestUpdateEmailsQueued })}`
+        : t('updated'));
       setEditMode(false);
     },
   });
@@ -316,6 +318,7 @@ export function EventOverviewPage() {
                 </div>
               </div>
               <div className="sm:col-span-2">
+                {event.status === 'PUBLISHED' && <p className="mb-3 text-sm text-muted-foreground">{t('guestUpdateEmailHint')}</p>}
                 <Button type="submit" loading={update.isPending}>
                   {t('save', { ns: 'common' })}
                 </Button>

@@ -81,6 +81,9 @@ export function ConciergeWorkspace({
         messages: Array<{ id: string; role: 'USER' | 'CONCIERGE'; content: string }>;
       }>(`${guest ? '/guest' : ''}/events/${eventId}/concierge/messages`, signal),
     retry: false,
+    // Returning to a guest tab must not overwrite a draft or an answer still arriving.
+    refetchOnWindowFocus: !guest,
+    refetchOnReconnect: !guest,
   });
   useEffect(() => {
     if (history.data?.messages) {

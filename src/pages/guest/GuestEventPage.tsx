@@ -7,6 +7,7 @@ import { ConciergeWorkspace } from '../../components/organisms/ConciergeWorkspac
 import { ApiError, apiClient } from '../../lib/api/api-client';
 import type { ScheduleItem } from '../../types/domain';
 import { GuestAccessState, guestAccessStateFromError } from './GuestAccessState';
+import { GuestEventNotifications, type GuestEventUpdate } from '../../features/guest-chat/GuestEventNotifications';
 
 type GuestEvent = {
   id: string;
@@ -27,6 +28,7 @@ type GuestEvent = {
   organizerName: string | null;
   accessClosesAt?: string;
   schedule: ScheduleItem[];
+  latestUpdate?: GuestEventUpdate | null;
 };
 
 export function GuestEventPage() {
@@ -64,7 +66,7 @@ export function GuestEventPage() {
     return <div className="grid min-h-[70vh] place-items-center">{t('loadingEvent')}</div>;
   }
   if (closesAt !== undefined && now >= closesAt) return <GuestAccessState state="ENDED" eventName={event.data?.name} />;
-  if (!event.data || event.isError) {
+  if (!event.data) {
     return (
       <div className="grid min-h-[70vh] place-items-center px-4 text-center">
         <div>
@@ -78,6 +80,7 @@ export function GuestEventPage() {
   }
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6">
+      {event.isFetchedAfterMount && <GuestEventNotifications key={eventId} eventId={eventId} initialUpdate={event.data.latestUpdate ?? null} />}
       <header className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
           {t(`categories.${event.data.category}`, { ns: 'events' })}

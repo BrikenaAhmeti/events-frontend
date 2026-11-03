@@ -59,6 +59,23 @@ describe('EventOverviewPage publishing', () => {
 });
 
 describe('EventOverviewPage editing', () => {
+  it('explains automatic guest emails and reports the number queued after a published event is changed', async () => {
+    const published = { ...event, status: 'PUBLISHED' };
+    server.use(
+      http.get('http://localhost:3000/api/v1/auth/me', () => HttpResponse.json({
+        userId: 'user-a', email: 'admin@example.test', firstName: 'Morgan', lastName: 'Reed',
+        platformRole: null, memberships: [{ clientId: 'client-a', role: 'CLIENT_ADMIN', status: 'ACTIVE', permissions: [] }],
+      })),
+      http.patch('http://localhost:3000/api/v1/events/event-a', () => HttpResponse.json({ ...published, venue: 'Grand Pavilion', guestUpdateEmailsQueued: 3 })),
+    );
+    renderApp(<MemoryRouter initialEntries={['/app/events/event-a?edit=1']}><Routes><Route path="/app/events/:eventId" element={<Outlet context={{ event: published }} />}><Route index element={<EventOverviewPage />} /></Route></Routes></MemoryRouter>);
+    expect(await screen.findByText('Invited guests will automatically receive an email explaining any changes you save.')).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText('Venue'));
+    await userEvent.type(screen.getByLabelText('Venue'), 'Grand Pavilion');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Event details updated. Update emails will be sent to 3 invited guests.')).toBeInTheDocument();
+  });
+
   it('saves event details using the event timezone and includes operational fields', async () => {
     let submitted: Record<string, unknown> | undefined;
     const athensEvent = {
