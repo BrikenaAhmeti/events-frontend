@@ -49,7 +49,11 @@ describe('GuestEventNotifications', () => {
 
   it('combines changes while open and treats the current revision as history after a reload', async () => {
     let latest = original;
-    server.use(http.get(endpoint, () => HttpResponse.json({ latestUpdate: latest })));
+    const requestedRevisions: Array<string | null> = [];
+    server.use(http.get(endpoint, ({ request }) => {
+      requestedRevisions.push(new URL(request.url).searchParams.get('after'));
+      return HttpResponse.json({ latestUpdate: latest });
+    }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let view = mount(client);
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -63,6 +67,7 @@ describe('GuestEventNotifications', () => {
     view = mount(client, latest);
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole('complementary', { name: 'Event update' })).not.toBeInTheDocument();
+    expect(requestedRevisions).toEqual([original.id, original.id, 'update-new', latest.id]);
     view.unmount();
     client.clear();
   });

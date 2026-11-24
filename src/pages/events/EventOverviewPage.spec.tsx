@@ -76,11 +76,15 @@ describe('EventOverviewPage editing', () => {
     expect(await screen.findByText('Event details updated. Update emails will be sent to 3 invited guests.')).toBeInTheDocument();
   });
 
-  it('saves event details using the event timezone and includes operational fields', async () => {
+  it('saves operational details in the event timezone and edits a Concierge fact by its original key', async () => {
     let submitted: Record<string, unknown> | undefined;
     const athensEvent = {
       ...event, startAt: '2027-05-18T04:00:00.000Z', endAt: '2027-05-18T20:00:00.000Z',
       timezone: 'Europe/Athens',
+      facts: [
+        { id: 'fact-a', key: 'dress_code', value: 'Formal' },
+        { id: 'fact-b', key: 'old_pickup', value: 'Use the west entrance.' },
+      ],
     };
     server.use(
       http.get('http://localhost:3000/api/v1/auth/me', () => HttpResponse.json({
@@ -95,10 +99,18 @@ describe('EventOverviewPage editing', () => {
     renderApp(<MemoryRouter initialEntries={['/app/events/event-a?edit=1']}><Routes><Route path="/app/events/:eventId" element={<Outlet context={{ event: athensEvent }} />}><Route index element={<EventOverviewPage />} /></Route></Routes></MemoryRouter>);
 
     await userEvent.type(await screen.findByLabelText('Inside the venue: entrances, floors, rooms and meeting points'), 'East entrance');
+    const factDescription = screen.getByDisplayValue('Formal');
+    await userEvent.clear(factDescription);
+    await userEvent.type(factDescription, 'Business casual');
+    const removeOldPickup = screen.getAllByRole('button', { name: 'Remove detail' })[1];
+    if (!removeOldPickup) throw new Error('Missing remove button for the old pickup detail');
+    await userEvent.click(removeOldPickup);
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     await waitFor(() => expect(submitted).toMatchObject({
       startAt: '2027-05-18T04:00:00.000Z', endAt: '2027-05-18T20:00:00.000Z',
       venueDetails: 'East entrance',
+      facts: [{ key: 'dress_code', value: 'Business casual', confidence: 1 }],
+      removedFactKeys: ['old_pickup'],
     }));
   });
 

@@ -42,6 +42,7 @@ const schema = z.object({
       z.object({
         title: z.string().trim().min(1).max(160),
         description: z.string().trim().min(1).max(5_000),
+        originalKey: z.string().optional(),
       }),
     )
     .max(200),
@@ -95,6 +96,7 @@ export function EventOverviewPage() {
       details: event.facts.map((fact) => ({
         title: formatFactTitle(fact.key),
         description: fact.value,
+        originalKey: fact.key,
       })),
     },
   });
@@ -111,7 +113,7 @@ export function EventOverviewPage() {
       endAt: localDateTime(event.endAt, event.timezone ?? 'UTC'),
       timezone: event.timezone ?? '', organizerName: event.organizerName ?? '',
       organizerEmail: event.organizerEmail ?? '',
-      details: event.facts.map((fact) => ({ title: formatFactTitle(fact.key), description: fact.value })),
+      details: event.facts.map((fact) => ({ title: formatFactTitle(fact.key), description: fact.value, originalKey: fact.key })),
     });
   }, [editing, event, form]);
   const details = useFieldArray({ control: form.control, name: 'details' });
@@ -120,6 +122,17 @@ export function EventOverviewPage() {
       const startAt = localDateTimeToUtc(values.startAt, values.timezone);
       const endAt = localDateTimeToUtc(values.endAt, values.timezone);
       if (!startAt || !endAt || endAt <= startAt) throw new Error(t('dateRangeInvalid'));
+      const facts = submittedDetails.map((detail) => ({
+        key: detail.originalKey && formatFactTitle(detail.originalKey).trim() === detail.title
+          ? detail.originalKey
+          : detail.title,
+        value: detail.description,
+        confidence: 1,
+      }));
+      const savedKeys = new Set(facts.map(({ key }) => key));
+      const removedFactKeys = (form.formState.defaultValues?.details ?? []).flatMap((detail) =>
+        detail?.originalKey && !savedKeys.has(detail.originalKey) ? [detail.originalKey] : [],
+      );
       return apiClient.patch<EventDetail & { guestUpdateEmailsQueued?: number }>(`/events/${event.id}`, {
         ...values,
         venue: values.venue || null,
@@ -131,11 +144,8 @@ export function EventOverviewPage() {
         wifiInformation: values.wifiInformation || null,
         startAt,
         endAt,
-        facts: submittedDetails.map((detail) => ({
-          key: detail.title,
-          value: detail.description,
-          confidence: 1,
-        })),
+        facts,
+        removedFactKeys,
       });
     },
     onSuccess: (result) => {

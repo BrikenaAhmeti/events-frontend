@@ -22,7 +22,7 @@ export function GuestEventNotifications({ eventId, initialUpdate }: {
   const updates = useQuery({
     queryKey: ['guest-event-updates', eventId],
     queryFn: ({ signal }) => apiClient.get<{ latestUpdate: GuestEventUpdate | null }>(
-      `/guest/events/${eventId}/updates`, signal,
+      `/guest/events/${eventId}/updates?after=${encodeURIComponent(lastObservedId.current ?? 'start')}`, signal,
     ),
     initialData: { latestUpdate: initialUpdate },
     refetchInterval: 5_000,
