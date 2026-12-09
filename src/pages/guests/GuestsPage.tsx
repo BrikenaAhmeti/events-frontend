@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PencilLine, Plus, Trash2, Upload, UserRoundPlus, Users, X } from 'lucide-react';
+import { ChevronDown, PencilLine, Plus, Trash2, Upload, UserRoundPlus, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -272,6 +272,19 @@ function GuestDialog({
   const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const formScroll = useRef<HTMLDivElement>(null);
+  const formEnd = useRef<HTMLDivElement>(null);
+  const [hasMoreFields, setHasMoreFields] = useState(false);
+  useEffect(() => {
+    const viewport = formScroll.current;
+    const end = formEnd.current;
+    if (!open || !viewport || !end || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry) setHasMoreFields(entry.intersectionRatio < 1);
+    }, { root: viewport, threshold: 1 });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [open]);
   const details = useQuery({
     queryKey: ['guest', eventId, guest?.id],
     queryFn: ({ signal }) => apiClient.get<GuestDetails>(`/events/${eventId}/guests/${guest?.id}`, signal),
@@ -356,8 +369,8 @@ function GuestDialog({
       aria-modal="true"
       aria-labelledby="add-guest-title"
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-border bg-surface-raised">
-        <div className="flex items-center justify-between border-b border-border p-5">
+      <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border bg-surface-raised sm:max-h-[90dvh]">
+        <div className="flex shrink-0 items-center justify-between border-b border-border p-5">
           <h2 id="add-guest-title" className="font-display text-2xl">
             {guest ? t('edit') : t('add')}
           </h2>
@@ -372,51 +385,71 @@ function GuestDialog({
         </div>
         {details.isLoading && <p className="p-5 text-sm text-muted-foreground">{t('loadingDetails')}</p>}
         {details.isError && <p className="p-5 text-sm text-danger" role="alert">{details.error.message}</p>}
-        <form onSubmit={(event) => void form.handleSubmit((values) => save.mutate(values))(event)}>
-          <div className="grid max-h-[60vh] gap-5 overflow-y-auto p-5 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <FormField label={t('fullName')} htmlFor="guest-name">
-                <Input id="guest-name" {...form.register('fullName')} />
-              </FormField>
+        <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => void form.handleSubmit((values) => save.mutate(values))(event)}>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={formScroll} id="guest-form-fields" role="region" aria-label={t('guestDetails')} tabIndex={0}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-14 scroll-smooth [scrollbar-color:var(--input)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] motion-reduce:scroll-auto">
+              <div className="grid gap-5 p-5 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <FormField label={t('fullName')} htmlFor="guest-name">
+                    <Input id="guest-name" {...form.register('fullName')} />
+                  </FormField>
+                </div>
+                <div className="sm:col-span-2">
+                  <FormField label={t('email')} htmlFor="guest-email">
+                    <Input id="guest-email" type="email" {...form.register('email')} />
+                  </FormField>
+                </div>
+                <FormField label={t('company')} htmlFor="guest-company">
+                  <Input id="guest-company" {...form.register('company')} />
+                </FormField>
+                <FormField label={t('group')} htmlFor="guest-group">
+                  <Input id="guest-group" {...form.register('guestGroup')} />
+                </FormField>
+                {([['firstName', 'firstName'], ['lastName', 'lastName'], ['jobTitle', 'jobTitle']] as const).map(([field, label]) => (
+                    <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
+                      <Input id={`guest-${field}`} {...form.register(field)} />
+                    </FormField>
+                  ))}
+                <FormField label={t('whatsappNumber')} htmlFor="guest-whatsapp-number"
+                  hint={t('whatsappNumberHelp')} error={form.formState.errors.whatsappNumber?.message}>
+                  <Input id="guest-whatsapp-number" type="tel" {...form.register('whatsappNumber')} />
+                </FormField>
+                {([['seatNumber', 'seatNumber'], ['hotelRoom', 'hotelRoom']] as const).map(([field, label]) => (
+                    <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
+                      <Input id={`guest-${field}`} {...form.register(field)} />
+                    </FormField>
+                  ))}
+                {([['notes', 'notes'], ['accommodation', 'accommodation'], ['travelInformation', 'travelInformation'],
+                  ['dietaryInformation', 'dietaryInformation'], ['accessibilityInformation', 'accessibilityInformation']] as const).map(([field, label]) => (
+                    <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
+                      <textarea id={`guest-${field}`} rows={3} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm" {...form.register(field)} />
+                    </FormField>
+                  ))}
+                {save.error && (
+                  <p className="text-sm text-danger sm:col-span-2" role="alert">
+                    {save.error.message}
+                  </p>
+                )}
+              </div>
+              <div ref={formEnd} className="h-px" aria-hidden="true" />
             </div>
-            <div className="sm:col-span-2">
-              <FormField label={t('email')} htmlFor="guest-email">
-                <Input id="guest-email" type="email" {...form.register('email')} />
-              </FormField>
-            </div>
-            <FormField label={t('company')} htmlFor="guest-company">
-              <Input id="guest-company" {...form.register('company')} />
-            </FormField>
-            <FormField label={t('group')} htmlFor="guest-group">
-              <Input id="guest-group" {...form.register('guestGroup')} />
-            </FormField>
-            {([['firstName', 'firstName'], ['lastName', 'lastName'], ['jobTitle', 'jobTitle']] as const).map(([field, label]) => (
-                <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
-                  <Input id={`guest-${field}`} {...form.register(field)} />
-                </FormField>
-              ))}
-            <FormField label={t('whatsappNumber')} htmlFor="guest-whatsapp-number"
-              hint={t('whatsappNumberHelp')} error={form.formState.errors.whatsappNumber?.message}>
-              <Input id="guest-whatsapp-number" type="tel" {...form.register('whatsappNumber')} />
-            </FormField>
-            {([['seatNumber', 'seatNumber'], ['hotelRoom', 'hotelRoom']] as const).map(([field, label]) => (
-                <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
-                  <Input id={`guest-${field}`} {...form.register(field)} />
-                </FormField>
-              ))}
-            {([['notes', 'notes'], ['accommodation', 'accommodation'], ['travelInformation', 'travelInformation'],
-              ['dietaryInformation', 'dietaryInformation'], ['accessibilityInformation', 'accessibilityInformation']] as const).map(([field, label]) => (
-                <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
-                  <textarea id={`guest-${field}`} rows={3} className="w-full rounded-lg border border-input bg-surface px-3 py-2 text-sm" {...form.register(field)} />
-                </FormField>
-              ))}
-            {save.error && (
-              <p className="text-sm text-danger sm:col-span-2" role="alert">
-                {save.error.message}
-              </p>
+            {hasMoreFields && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-linear-to-t from-surface-raised via-surface-raised/90 to-transparent px-4 pb-2 pt-6">
+                <Button type="button" variant="secondary" size="sm" aria-controls="guest-form-fields" className="pointer-events-auto"
+                  onClick={() => {
+                    const viewport = formScroll.current;
+                    if (!viewport) return;
+                    viewport.focus({ preventScroll: true });
+                    viewport.scrollBy({ top: viewport.clientHeight * 0.8 });
+                  }}>
+                  <ChevronDown className="size-4" aria-hidden="true" />
+                  {t('moreGuestDetails')}
+                </Button>
+              </div>
             )}
           </div>
-          <div className="flex justify-end gap-3 border-t border-border p-4">
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border p-4 sm:gap-3">
             {guest && <Button type="button" variant="danger" onClick={() => setDeleteOpen(true)}><Trash2 className="size-4" />{t('delete')}</Button>}
             <Button type="button" variant="quiet" onClick={close}>
               {t('cancel', { ns: 'common' })}

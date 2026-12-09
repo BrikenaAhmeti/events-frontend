@@ -75,6 +75,46 @@ test('platform user manages profile and password settings', async ({ page }) => 
   await expect(page.getByText('Password updated.')).toBeVisible();
 });
 
+test('guest editor exposes more fields and keeps the save action in view', async ({ page }) => {
+  const guest = { id: 'guest-a', fullName: 'Avery Stone', email: 'avery@example.test' };
+  const responses: Record<string, unknown> = {
+    '/api/v1/auth/me': {
+      userId: 'user-a', email: 'staff@example.test', firstName: 'Elena', lastName: 'Hart',
+      platformRole: null,
+      memberships: [{ clientId: 'client-a', role: 'CLIENT_ADMIN', status: 'ACTIVE', permissions: [] }],
+    },
+    '/api/v1/events/event-a': {
+      id: 'event-a', clientId: 'client-a', name: 'Leadership Forum', category: 'CONFERENCE',
+      status: 'READY', operationalStatus: 'UNSCHEDULED',
+      createdBy: { id: 'user-a' }, completeness: { score: 100 }, capabilities: { canManageGuests: true },
+    },
+    '/api/v1/events/event-a/guests': { items: [guest], pageInfo: { hasNextPage: false, endCursor: null } },
+    '/api/v1/events/event-a/guests/guest-a': guest,
+  };
+  await page.route(`${api}/**`, (route) => {
+    const response = responses[new URL(route.request().url()).pathname];
+    return response ? route.fulfill({ json: response }) : route.fulfill({ status: 404 });
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/app/events/event-a/guests');
+  await page.getByRole('button', { name: 'Edit guest', exact: true }).click();
+
+  const editor = page.getByRole('dialog', { name: 'Edit guest' });
+  const fields = editor.getByRole('region', { name: 'Guest details' });
+  const more = editor.getByRole('button', { name: 'More details below' });
+  const save = editor.getByRole('button', { name: 'Save guest' });
+  await expect(more).toBeInViewport();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await more.click();
+  await expect.poll(() => fields.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(fields).toBeFocused();
+
+  await fields.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await expect(editor.getByLabel('Accessibility information')).toBeInViewport({ ratio: 1 });
+  await expect(more).toBeHidden();
+  await expect(save).toBeInViewport({ ratio: 1 });
+});
+
 test('guest confirms access and opens the mobile-first Concierge', async ({ page }) => {
   await page.route(`${api}/auth/csrf`, (route) =>
     route.fulfill({ json: { csrfToken: 'e2e.csrf' } }),

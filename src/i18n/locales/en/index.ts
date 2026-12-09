@@ -509,6 +509,8 @@ export const en = {
     phone: 'Phone',
     whatsappNumber: 'WhatsApp number',
     whatsappNumberHelp: 'Use the number the guest provided for WhatsApp invitations and event updates.',
+    guestDetails: 'Guest details',
+    moreGuestDetails: 'More details below',
     notes: 'Private notes',
     dietaryInformation: 'Dietary information',
     accessibilityInformation: 'Accessibility information',
