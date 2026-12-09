@@ -78,6 +78,7 @@ describe('GuestsPage import workflow', () => {
   });
 
   it('edits a guest through the event-scoped endpoint', async () => {
+    let savedGuest: unknown;
     server.use(
       http.get('http://localhost:3000/api/v1/auth/me', () =>
         HttpResponse.json({
@@ -111,9 +112,10 @@ describe('GuestsPage import workflow', () => {
           pageInfo: { hasNextPage: false, endCursor: null },
         }),
       ),
-      http.patch('http://localhost:3000/api/v1/events/event-a/guests/guest-a', () =>
-        HttpResponse.json({ id: 'guest-a', fullName: 'Avery Reed' }),
-      ),
+      http.patch('http://localhost:3000/api/v1/events/event-a/guests/guest-a', async ({ request }) => {
+        savedGuest = await request.json();
+        return HttpResponse.json({ id: 'guest-a', fullName: 'Avery Reed' });
+      }),
       http.get('http://localhost:3000/api/v1/events/event-a/guests/guest-a', () =>
         HttpResponse.json({
           id: 'guest-a', fullName: 'Avery Stone', email: 'avery@example.test',
@@ -137,8 +139,11 @@ describe('GuestsPage import workflow', () => {
     const name = screen.getByLabelText('Full name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Avery Reed');
+    await userEvent.type(screen.getByLabelText('Phone'), '+1 202 555 0101');
+    await userEvent.click(screen.getByRole('checkbox', { name: /agreed to receive invitations.*WhatsApp/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save guest' }));
     expect(await screen.findByText('Guest updated.')).toBeInTheDocument();
+    expect(savedGuest).toMatchObject({ fullName: 'Avery Reed', phone: '+1 202 555 0101', whatsappOptIn: true });
   });
 });
 

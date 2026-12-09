@@ -78,9 +78,18 @@ export function GuestImportDialog({ preview, close, confirm, loading, canSendNow
                 {fields.slice(0, expanded === index ? fields.length : 4).map(([key, label]) =>
                   <label key={key} className="text-xs font-semibold">{label}
                     <Input className="mt-1" type={key === 'email' ? 'email' : 'text'} value={row.data[key] ?? ''}
-                      onChange={(event) => setRows((current) => current.map((item, position) => position === index ? { ...item, data: { ...item.data, [key]: event.target.value } } : item))} />
+                      onChange={(event) => setRows((current) => current.map((item, position) => position === index ? {
+                        ...item, data: { ...item.data, [key]: event.target.value, ...(key === 'phone' ? { whatsappOptIn: false } : {}) },
+                      } : item))} />
                   </label>,
                 )}
+                {expanded === index && <label className="flex items-center gap-2 text-xs font-semibold sm:col-span-2">
+                  <input type="checkbox" checked={row.data.whatsappOptIn === true}
+                    onChange={(event) => setRows((current) => current.map((item, position) => position === index ? {
+                      ...item, data: { ...item.data, whatsappOptIn: event.target.checked },
+                    } : item))} />
+                  {t('whatsappConsent')}
+                </label>}
               </div>
               {expanded === index && Object.keys(row.source).length > 0 &&
                 <p className="mt-3 text-xs text-muted-foreground">{t('sourceValues')}: {Object.entries(row.source).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}

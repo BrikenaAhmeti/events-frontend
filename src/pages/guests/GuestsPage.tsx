@@ -15,7 +15,7 @@ import { FormField } from '../../components/molecules/FormField';
 import { can } from '../../features/auth/permissions';
 import { useCurrentUser } from '../../features/auth/use-current-user';
 import { GuestImportDialog } from '../../features/guests/GuestImportDialog';
-import { downloadGuestTemplate, type GuestImportPreview, type GuestImportRow } from '../../features/guests/guest-import';
+import { downloadGuestTemplate, isInternationalWhatsAppNumber, type GuestImportPreview, type GuestImportRow } from '../../features/guests/guest-import';
 import { apiClient } from '../../lib/api/api-client';
 import { uploadDirectly } from '../../lib/api/direct-upload';
 import { MAX_FUNCTION_UPLOAD_BYTES } from '../../lib/api/upload-limits';
@@ -38,6 +38,7 @@ type GuestDetails = Guest & {
   lastName: string | null;
   jobTitle: string | null;
   phone: string | null;
+  whatsappOptIn?: boolean;
   notes: string | null;
   dietaryInformation: string | null;
   accessibilityInformation: string | null;
@@ -55,6 +56,7 @@ const schema = z.object({
   lastName: z.string().max(100),
   jobTitle: z.string().max(200),
   phone: z.string().max(80),
+  whatsappOptIn: z.boolean(),
   notes: z.string().max(5_000),
   dietaryInformation: z.string().max(2_000),
   accessibilityInformation: z.string().max(2_000),
@@ -62,6 +64,8 @@ const schema = z.object({
   travelInformation: z.string().max(2_000),
   seatNumber: z.string().max(100),
   hotelRoom: z.string().max(100),
+}).refine(({ whatsappOptIn, phone }) => !whatsappOptIn || isInternationalWhatsAppNumber(phone), {
+  path: ['phone'], message: 'Enter a WhatsApp number with its international country code.',
 });
 type Values = z.infer<typeof schema>;
 
@@ -282,7 +286,7 @@ function GuestDialog({
       email: guest?.email ?? '',
       company: guest?.company ?? '',
       guestGroup: guest?.guestGroup ?? '',
-      firstName: '', lastName: '', jobTitle: '', phone: '', notes: '',
+      firstName: '', lastName: '', jobTitle: '', phone: '', whatsappOptIn: false, notes: '',
       dietaryInformation: '', accessibilityInformation: '', accommodation: '',
       travelInformation: '', seatNumber: '', hotelRoom: '',
     },
@@ -298,6 +302,7 @@ function GuestDialog({
       lastName: details.data.lastName ?? '',
       jobTitle: details.data.jobTitle ?? '',
       phone: details.data.phone ?? '',
+      whatsappOptIn: details.data.whatsappOptIn ?? false,
       notes: details.data.notes ?? '',
       dietaryInformation: details.data.dietaryInformation ?? '',
       accessibilityInformation: details.data.accessibilityInformation ?? '',
@@ -309,7 +314,15 @@ function GuestDialog({
   }, [details.data, form]);
   const save = useMutation({
     mutationFn: async (values: Values) => {
-      if (guest) return apiClient.patch<{ id: string }>(`/events/${eventId}/guests/${guest.id}`, values);
+      if (guest) {
+        const phoneChanged = values.phone !== (details.data?.phone ?? '');
+        const consentChanged = values.whatsappOptIn !== (details.data?.whatsappOptIn ?? false);
+        return apiClient.patch<{ id: string }>(`/events/${eventId}/guests/${guest.id}`, {
+          ...values,
+          phone: phoneChanged ? values.phone : undefined,
+          whatsappOptIn: consentChanged || (phoneChanged && values.whatsappOptIn) ? values.whatsappOptIn : undefined,
+        });
+      }
       const created = await apiClient.post<{ id: string }>(`/events/${eventId}/guests`, {
             ...values,
             company: values.company || undefined,
@@ -382,8 +395,21 @@ function GuestDialog({
             <FormField label={t('group')} htmlFor="guest-group">
               <Input id="guest-group" {...form.register('guestGroup')} />
             </FormField>
-            {([['firstName', 'firstName'], ['lastName', 'lastName'], ['jobTitle', 'jobTitle'],
-              ['phone', 'phone'], ['seatNumber', 'seatNumber'], ['hotelRoom', 'hotelRoom']] as const).map(([field, label]) => (
+            {([['firstName', 'firstName'], ['lastName', 'lastName'], ['jobTitle', 'jobTitle']] as const).map(([field, label]) => (
+                <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
+                  <Input id={`guest-${field}`} {...form.register(field)} />
+                </FormField>
+              ))}
+            <FormField label={t('phone')} htmlFor="guest-phone" error={form.formState.errors.phone?.message}>
+              <Input id="guest-phone" type="tel" {...form.register('phone', {
+                onChange: () => form.setValue('whatsappOptIn', false, { shouldDirty: true }),
+              })} />
+            </FormField>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input type="checkbox" {...form.register('whatsappOptIn')} />
+              {t('whatsappConsent')}
+            </label>
+            {([['seatNumber', 'seatNumber'], ['hotelRoom', 'hotelRoom']] as const).map(([field, label]) => (
                 <FormField key={field} label={t(label)} htmlFor={`guest-${field}`}>
                   <Input id={`guest-${field}`} {...form.register(field)} />
                 </FormField>

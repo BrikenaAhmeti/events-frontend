@@ -1,5 +1,10 @@
 import { z } from 'zod';
 
+export function isInternationalWhatsAppNumber(value?: string): boolean {
+  const phone = value?.trim().replace(/^00/, '+') ?? '';
+  return /^\+[0-9 ().-]+$/.test(phone) && /^[1-9]\d{6,14}$/.test(phone.replace(/\D/g, ''));
+}
+
 export const guestImportRowSchema = z.object({
   fullName: z.string().trim().min(2).max(200),
   email: z.email().transform((value) => value.trim().toLowerCase()),
@@ -8,6 +13,7 @@ export const guestImportRowSchema = z.object({
   company: z.string().trim().max(200).optional(),
   jobTitle: z.string().trim().max(200).optional(),
   phone: z.string().trim().max(80).optional(),
+  whatsappOptIn: z.boolean().optional(),
   guestGroup: z.string().trim().max(100).optional(),
   notes: z.string().trim().max(5_000).optional(),
   dietaryInformation: z.string().trim().max(2_000).optional(),
@@ -16,6 +22,8 @@ export const guestImportRowSchema = z.object({
   travelInformation: z.string().trim().max(2_000).optional(),
   seatNumber: z.string().trim().max(100).optional(),
   hotelRoom: z.string().trim().max(100).optional(),
+}).refine(({ whatsappOptIn, phone }) => !whatsappOptIn || isInternationalWhatsAppNumber(phone), {
+  path: ['phone'], message: 'Enter a WhatsApp number with its international country code.',
 });
 
 export type GuestImportRow = z.infer<typeof guestImportRowSchema>;
@@ -35,7 +43,7 @@ export type GuestImportPreview = {
 };
 
 const headers = [
-  'Full name', 'Email', 'First name', 'Last name', 'Company', 'Job title', 'Phone',
+  'Full name', 'Email', 'First name', 'Last name', 'Company', 'Job title', 'Phone', 'WhatsApp opt-in',
   'Guest group', 'Notes', 'Dietary information', 'Accessibility information',
   'Accommodation', 'Travel information', 'Seat number', 'Hotel room',
 ];
@@ -61,6 +69,7 @@ export async function downloadGuestTemplate(format: 'csv' | 'xlsx') {
   const sheet = workbook.addWorksheet('Guests', { views: [{ state: 'frozen', ySplit: 1 }] });
   sheet.addRow(headers);
   sheet.columns = headers.map((header) => ({ width: Math.max(20, header.length + 4) }));
+  sheet.getColumn(headers.indexOf('Phone') + 1).numFmt = '@';
   sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
   sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF173A3A' } };
   const buffer = await workbook.xlsx.writeBuffer();

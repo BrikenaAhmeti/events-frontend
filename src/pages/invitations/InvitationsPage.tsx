@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Link2, Mail, QrCode, Send } from 'lucide-react';
+import { Download, Link2, Mail, MessageCircle, QrCode, Send } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useOutletContext } from 'react-router-dom';
@@ -20,9 +20,10 @@ type Invitation = {
   type: string;
   expiresAt: string | null;
   sentAt: string | null;
+  whatsappStatus?: 'SENDING' | 'ACCEPTED' | 'DELIVERED' | 'READ' | 'FAILED' | null;
   guest: { id: string; fullName: string; email: string } | null;
 };
-type InvitationList = { items: Invitation[]; summary: Record<string, number> };
+type InvitationList = { items: Invitation[]; summary: Record<string, number>; whatsappAvailable?: boolean };
 type GeneralAccess = { url: string; qrSvg: string };
 
 export function InvitationsPage() {
@@ -40,8 +41,10 @@ export function InvitationsPage() {
     queryFn: ({ signal }) =>
       apiClient.get<InvitationList>(`/events/${event.id}/invitations`, signal),
     enabled: mayRead,
-    refetchInterval: (query) =>
-      query.state.data?.items.some(({ status }) => status === 'QUEUED') ? 4_000 : false,
+    refetchInterval: (query) => {
+      if (query.state.data?.items.some(({ status }) => status === 'QUEUED')) return 4_000;
+      return query.state.data?.whatsappAvailable && event.status === 'PUBLISHED' ? 10_000 : false;
+    },
   });
   const access = useQuery({
     queryKey: invitationKeys.access(event.id),
@@ -62,6 +65,14 @@ export function InvitationsPage() {
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: invitationKeys.list(event.id) });
       showToast(t('queued', { count: result.queued }));
+    },
+    onError: (error) => showToast(error.message, 'danger'),
+  });
+  const sendWhatsApp = useMutation({
+    mutationFn: () => apiClient.post<{ queued: number }>(`/events/${event.id}/invitations/whatsapp`),
+    onSuccess: (result) => {
+      void queryClient.invalidateQueries({ queryKey: invitationKeys.list(event.id) });
+      showToast(result.queued ? t('whatsappQueued', { count: result.queued }) : t('whatsappNone'));
     },
     onError: (error) => showToast(error.message, 'danger'),
   });
@@ -90,16 +101,18 @@ export function InvitationsPage() {
           <h2 className="font-display text-3xl">{t('title')}</h2>
           <p className="mt-2 text-muted-foreground">{t('subtitle')}</p>
         </div>
-        {maySend && (
-          <Button
-            onClick={() => send.mutate()}
-            loading={send.isPending}
-            disabled={event.status !== 'PUBLISHED'}
-          >
+        {maySend && <div className="flex flex-wrap gap-2">
+          {invitations.data?.whatsappAvailable && event.status === 'PUBLISHED' && (
+            <Button variant="secondary" onClick={() => sendWhatsApp.mutate()} loading={sendWhatsApp.isPending}>
+              <MessageCircle className="size-4" />
+              {t('sendExistingWhatsApp')}
+            </Button>
+          )}
+          <Button onClick={() => send.mutate()} loading={send.isPending} disabled={event.status !== 'PUBLISHED'}>
             <Send className="size-4" />
             {t('send')}
           </Button>
-        )}
+        </div>}
       </div>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <section>
@@ -123,6 +136,9 @@ export function InvitationsPage() {
                     </p>
                   </div>
                   <StatusBadge status={invitation.status} />
+                  {invitation.whatsappStatus && <span className="text-xs font-semibold text-muted-foreground">
+                    {t(`whatsappStatus.${invitation.whatsappStatus}`)}
+                  </span>}
                   {mayRevoke && !['REVOKED', 'ACCEPTED'].includes(invitation.status) && (
                     <Button size="sm" variant="quiet" onClick={() => setRevokeTarget(invitation)}>
                       {t('revoke')}
