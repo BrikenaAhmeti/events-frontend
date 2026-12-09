@@ -8,7 +8,7 @@ type Editable = { sourceRow: number; source: Record<string, string>; data: Parti
 const fields = [
   ['fullName', 'Full name'], ['email', 'Email'], ['firstName', 'First name'],
   ['lastName', 'Last name'], ['company', 'Company'], ['jobTitle', 'Job title'],
-  ['phone', 'Phone'], ['guestGroup', 'Guest group'], ['notes', 'Notes'],
+  ['whatsappNumber', 'WhatsApp number'], ['phone', 'Phone'], ['guestGroup', 'Guest group'], ['notes', 'Notes'],
   ['dietaryInformation', 'Dietary information'], ['accessibilityInformation', 'Accessibility information'],
   ['accommodation', 'Accommodation'], ['travelInformation', 'Travel information'],
   ['seatNumber', 'Seat number'], ['hotelRoom', 'Hotel room'],
@@ -76,20 +76,14 @@ export function GuestImportDialog({ preview, close, confirm, loading, canSendNow
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {fields.slice(0, expanded === index ? fields.length : 4).map(([key, label]) =>
-                  <label key={key} className="text-xs font-semibold">{label}
-                    <Input className="mt-1" type={key === 'email' ? 'email' : 'text'} value={row.data[key] ?? ''}
+                  <label key={key} className="text-xs font-semibold">{key === 'whatsappNumber' ? t('whatsappNumber') : label}
+                    <Input className="mt-1" type={key === 'email' ? 'email' : key === 'whatsappNumber' ? 'tel' : 'text'} value={row.data[key] ?? ''}
                       onChange={(event) => setRows((current) => current.map((item, position) => position === index ? {
-                        ...item, data: { ...item.data, [key]: event.target.value, ...(key === 'phone' ? { whatsappOptIn: false } : {}) },
+                        ...item, data: { ...item.data, [key]: event.target.value },
                       } : item))} />
+                    {key === 'whatsappNumber' && <span className="mt-1 block font-normal text-muted-foreground">{t('whatsappNumberHelp')}</span>}
                   </label>,
                 )}
-                {expanded === index && <label className="flex items-center gap-2 text-xs font-semibold sm:col-span-2">
-                  <input type="checkbox" checked={row.data.whatsappOptIn === true}
-                    onChange={(event) => setRows((current) => current.map((item, position) => position === index ? {
-                      ...item, data: { ...item.data, whatsappOptIn: event.target.checked },
-                    } : item))} />
-                  {t('whatsappConsent')}
-                </label>}
               </div>
               {expanded === index && Object.keys(row.source).length > 0 &&
                 <p className="mt-3 text-xs text-muted-foreground">{t('sourceValues')}: {Object.entries(row.source).map(([key, value]) => `${key}: ${value}`).join(' · ')}</p>}

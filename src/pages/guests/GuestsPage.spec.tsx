@@ -77,7 +77,7 @@ describe('GuestsPage import workflow', () => {
     expect(await screen.findByText('1 guests imported.')).toBeInTheDocument();
   });
 
-  it('edits a guest through the event-scoped endpoint', async () => {
+  it('saves a WhatsApp number directly on the event guest', async () => {
     let savedGuest: unknown;
     server.use(
       http.get('http://localhost:3000/api/v1/auth/me', () =>
@@ -120,6 +120,7 @@ describe('GuestsPage import workflow', () => {
         HttpResponse.json({
           id: 'guest-a', fullName: 'Avery Stone', email: 'avery@example.test',
           company: 'Northstar', guestGroup: 'Delegates', notes: 'Arrival at 10',
+          phone: '+1 202 555 0101', whatsappNumber: null,
           seatNumber: 'B12', hotelRoom: '406',
         }),
       ),
@@ -139,11 +140,13 @@ describe('GuestsPage import workflow', () => {
     const name = screen.getByLabelText('Full name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Avery Reed');
-    await userEvent.type(screen.getByLabelText('Phone'), '+1 202 555 0101');
-    await userEvent.click(screen.getByRole('checkbox', { name: /agreed to receive invitations.*WhatsApp/ }));
+    const whatsappNumber = screen.getByLabelText('WhatsApp number');
+    expect(whatsappNumber).toHaveValue('');
+    await userEvent.type(whatsappNumber, '+1 202 555 0101');
     await userEvent.click(screen.getByRole('button', { name: 'Save guest' }));
     expect(await screen.findByText('Guest updated.')).toBeInTheDocument();
-    expect(savedGuest).toMatchObject({ fullName: 'Avery Reed', phone: '+1 202 555 0101', whatsappOptIn: true });
+    expect(savedGuest).toMatchObject({ fullName: 'Avery Reed', whatsappNumber: '+1 202 555 0101' });
+    expect(savedGuest).not.toHaveProperty('whatsappOptIn');
   });
 });
 
