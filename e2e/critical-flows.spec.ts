@@ -175,6 +175,53 @@ test('guest confirms access and opens the mobile-first Concierge', async ({ page
   await expect(page.getByText(/You can switch languages at any time/)).toBeVisible();
 });
 
+test('guest sees a schedule move on the web, in chat and on return until dismissed', async ({ page }) => {
+  let room = 'West Hall';
+  const latestUpdate = () => ({
+    id: room === 'West Hall' ? 'first' : 'second', eventName: 'Forum', createdAt: '2027-06-09T10:00:00Z',
+    fields: ['Schedule: Dinner'], details: [{ key: 'dinner', label: 'Schedule: Dinner', text: 'Dinner has moved to ' + room + '.' }],
+  });
+  await page.route(`${api}/**`, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/updates')) return route.fulfill({ json: { latestUpdate: latestUpdate() } });
+    if (path.endsWith('/messages')) return route.fulfill({ json: { language: 'en', messages: [] } });
+    if (!path.endsWith('/guest/events/forum')) return route.fulfill({ status: 404 });
+    const schedule = Array.from({ length: 8 }, (_, i) => ({
+      id: String(i), title: i === 7 ? 'Dinner' : 'Session ' + i, location: i === 7 ? room : 'Lobby',
+      startAt: new Date(Date.UTC(2027, 5, 10, 8 + i)).toISOString(), endAt: null,
+    }));
+    return route.fulfill({ json: {
+      id: 'forum', name: 'Forum', category: 'CONFERENCE', venue: 'Main building', schedule,
+      startAt: schedule[0].startAt, timezone: 'Europe/Athens', latestUpdate: latestUpdate(),
+    } });
+  });
+  await page.goto('/guest/events/forum');
+  const banner = page.getByRole('complementary', { name: 'Event update' });
+  const dismiss = page.getByRole('button', { name: 'Dismiss event update' });
+  const chat = page.getByRole('button', { name: 'View the latest update for Forum' });
+  const dinner = page.getByRole('article').filter({ hasText: 'Dinner' });
+  await expect(banner).toContainText('Dinner has moved to West Hall.');
+  await dismiss.click();
+  await expect(chat).toContainText('West Hall');
+  const draft = page.getByLabel('Write a message…');
+  await draft.fill('What changed?');
+  room = 'River Lounge';
+  await expect(banner).toContainText('Dinner has moved to River Lounge.', { timeout: 8_000 });
+  await expect(draft).toBeFocused();
+  await expect(draft).toHaveValue('What changed?');
+  await expect(dinner).toContainText('River Lounge');
+  await expect(dinner).toContainText('18:00');
+  await page.reload();
+  await expect(banner).toContainText('River Lounge');
+  await dismiss.click();
+  await page.reload();
+  await expect(chat).toContainText('River Lounge');
+  await expect(banner).toHaveCount(0);
+  await chat.click();
+  await expect(banner).toContainText('River Lounge');
+  await expect(page.getByText(/West Hall/)).toHaveCount(0);
+});
+
 test('guest selects multiple events, sees separate replies and can open another verified chat', async ({ page }) => {
   const events = ['East Hall', 'West Hall', 'Main Stage'].map((venue, index) => ({
     id: 'event-' + index, venue, name: index === 2 ? 'Festival' : 'Design Forum',

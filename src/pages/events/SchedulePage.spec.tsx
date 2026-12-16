@@ -18,7 +18,7 @@ describe('SchedulePage', () => {
     server.use(http.patch('http://localhost:3000/api/v1/events/event-a/schedule/item-a', () =>
       HttpResponse.json({ ...event.schedule[0], guestUpdateEmailsQueued: 1 })));
     renderApp(<MemoryRouter><Routes><Route element={<Outlet context={{ event: { ...event, status: 'PUBLISHED' } }} />}><Route index element={<SchedulePage />} /></Route></Routes></MemoryRouter>);
-    expect(screen.getByText('Invited guests will automatically receive an email when the shared schedule changes. Staff-only items stay private.')).toBeInTheDocument();
+    expect(screen.getByText('Shared schedule changes appear on the guest page and in chat. Feliam also emails invited guests and sends WhatsApp updates to eligible recipients. Staff-only items stay private.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Edit schedule item' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save schedule item' }));
     expect(await screen.findByText('Schedule updated. An update email will be sent to 1 invited guest.')).toBeInTheDocument();

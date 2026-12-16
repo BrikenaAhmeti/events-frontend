@@ -80,7 +80,7 @@ export function SchedulePage() {
     } });
   };
   return <div className="space-y-6">
-    {canEdit && event.status === 'PUBLISHED' && <p className="text-sm text-muted-foreground">{t('scheduleGuestUpdateEmailHint')}</p>}
+    {canEdit && event.status === 'PUBLISHED' && <p className="text-sm text-muted-foreground">{t('scheduleGuestUpdateHint')}</p>}
     {canEdit && <div className="flex justify-end"><Button onClick={() => openEditor(null)}><Plus className="size-4" />{t('addScheduleItem')}</Button></div>}
     {!event.schedule.length ? <EmptyState icon={CalendarClock} title={t('scheduleEmpty')} description={t('scheduleEmptyDescription')} /> :
       Object.entries(days).map(([day, items]) => <section key={day}>

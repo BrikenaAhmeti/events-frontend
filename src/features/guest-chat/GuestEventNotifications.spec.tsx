@@ -25,7 +25,8 @@ describe('GuestEventNotifications', () => {
     try {
       await waitFor(() => expect(requests).toHaveBeenCalledOnce());
       await waitFor(() => expect(client.isFetching()).toBe(0));
-      expect(screen.queryByRole('complementary', { name: 'Event update' })).not.toBeInTheDocument();
+      expect(screen.getByRole('complementary', { name: 'Event update' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Dismiss event update' }));
       await userEvent.type(screen.getByLabelText('Draft message'), 'Where should I go next?');
       latest = { ...original, id: 'update-new', fields: ['Venue', 'Start date and time'] };
       expect(await screen.findByText('The event creator has updated Leadership Forum.', {}, { timeout: 7_000 })).toBeInTheDocument();
@@ -47,7 +48,7 @@ describe('GuestEventNotifications', () => {
     }
   }, 12_000);
 
-  it('combines changes while open and treats the current revision as history after a reload', async () => {
+  it('combines changes and only hides an acknowledged revision after a reload', async () => {
     let latest = original;
     const requestedRevisions: Array<string | null> = [];
     server.use(http.get(endpoint, ({ request }) => {
@@ -55,6 +56,7 @@ describe('GuestEventNotifications', () => {
       return HttpResponse.json({ latestUpdate: latest });
     }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    localStorage.setItem('feliam:guest-update:event-a', original.id);
     let view = mount(client);
     await waitFor(() => expect(client.isFetching()).toBe(0));
     latest = { ...original, id: 'update-new', fields: ['Wi-Fi'] };
@@ -63,11 +65,38 @@ describe('GuestEventNotifications', () => {
     latest = { ...original, id: 'update-later', fields: ['Parking'] };
     await act(() => client.refetchQueries({ queryKey: ['guest-event-updates', 'event-a'] }));
     expect(await screen.findByText('Changed: Wi-Fi, Parking.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss event update' }));
     view.unmount();
     view = mount(client, latest);
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole('complementary', { name: 'Event update' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'View the latest update for Leadership Forum' }));
+    expect(screen.getByText('Changed: Parking.')).toBeInTheDocument();
     expect(requestedRevisions).toEqual([original.id, original.id, 'update-new', latest.id]);
+    view.unmount();
+    client.clear();
+  });
+
+  it('shows a missed schedule edit on return and replaces superseded room instructions', async () => {
+    localStorage.setItem('feliam:guest-update:event-a', original.id);
+    const moved = (id: string, room: string) => ({
+      ...original, id, fields: ['Schedule: Dinner'],
+      details: [{ key: 'dinner', label: 'Schedule: Dinner', text: 'Dinner has moved to ' + room + '.' }],
+    });
+    let latest = moved('one', 'West Hall');
+    server.use(http.get(endpoint, () => HttpResponse.json({ latestUpdate: latest })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = mount(client, latest);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const banner = screen.getByRole('complementary', { name: 'Event update' });
+    expect(banner).toHaveTextContent('Dinner has moved to West Hall.');
+    latest = moved('two', 'River Lounge');
+    await act(() => client.refetchQueries({ queryKey: ['guest-event-updates', 'event-a'] }));
+    await waitFor(() => expect(banner).toHaveTextContent('Dinner has moved to River Lounge.'));
+    expect(document.body).not.toHaveTextContent('West Hall');
+    await userEvent.click(screen.getByRole('button', { name: 'Dismiss event update' }));
+    expect(screen.getByRole('button', { name: /View the latest update/ })).toHaveTextContent('River Lounge');
+    expect(localStorage.getItem('feliam:guest-update:event-a')).toBe('two');
     view.unmount();
     client.clear();
   });

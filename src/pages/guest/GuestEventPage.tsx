@@ -7,7 +7,7 @@ import { ConciergeWorkspace } from '../../components/organisms/ConciergeWorkspac
 import { ApiError, apiClient } from '../../lib/api/api-client';
 import type { ScheduleItem } from '../../types/domain';
 import { GuestAccessState, guestAccessStateFromError } from './GuestAccessState';
-import { GuestEventNotifications, type GuestEventUpdate } from '../../features/guest-chat/GuestEventNotifications';
+import type { GuestEventUpdate } from '../../features/guest-chat/GuestEventNotifications';
 import type { GuestChatEvent } from '../../features/guest-chat/GuestEventPicker';
 
 type GuestEvent = {
@@ -43,6 +43,7 @@ export function GuestEventPage() {
     queryFn: ({ signal }) => apiClient.get<GuestEvent>(`/guest/events/${eventId}`, signal),
     retry: false,
     refetchInterval: 30_000,
+    refetchOnMount: 'always',
   });
   const needsConfirmation = event.error instanceof ApiError &&
     ['GUEST_SESSION_REQUIRED', 'GUEST_SESSION_INVALID', 'GUEST_ACCESS_DENIED'].includes(event.error.response.code);
@@ -80,9 +81,16 @@ export function GuestEventPage() {
       </div>
     );
   }
+  const scheduleTime = new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    timeZone: event.data.timezone ?? 'UTC', timeZoneName: 'short',
+  });
+  const timeRange = (start: string, end: string | null) =>
+    end && Date.parse(end) > Date.parse(start)
+      ? scheduleTime.formatRange(new Date(start), new Date(end))
+      : scheduleTime.format(new Date(start));
   return (
     <div className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6">
-      {event.isFetchedAfterMount && <GuestEventNotifications key={eventId} eventId={eventId} initialUpdate={event.data.latestUpdate ?? null} />}
       <header className="rounded-2xl border border-border bg-surface p-5 sm:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
           {t(`categories.${event.data.category}`, { ns: 'events' })}
@@ -92,10 +100,7 @@ export function GuestEventPage() {
           <span className="flex items-center gap-2">
             <CalendarDays className="size-4" />
             {event.data.startAt
-              ? new Intl.DateTimeFormat('en', {
-                  dateStyle: 'long',
-                  timeZone: event.data.timezone ?? 'UTC',
-                }).format(new Date(event.data.startAt))
+              ? timeRange(event.data.startAt, event.data.endAt)
               : t('datesPending', { ns: 'events' })}
           </span>
           <span className="flex items-center gap-2">
@@ -106,6 +111,7 @@ export function GuestEventPage() {
       </header>
       <div className="mt-5">
         <ConciergeWorkspace key={event.data.id} eventId={event.data.id} guest
+          guestUpdate={event.isFetchedAfterMount ? event.data.latestUpdate ?? null : undefined}
           guestEvents={[event.data, ...(event.data.otherEvents ?? [])]} />
       </div>
       {(event.data.venueAddress ||
@@ -148,22 +154,18 @@ export function GuestEventPage() {
         <section className="mt-8">
           <h2 className="font-display text-3xl">{t('today')}</h2>
           <div className="mt-4 overflow-hidden rounded-xl border border-border bg-surface">
-            {event.data.schedule.slice(0, 6).map((item) => (
+            {event.data.schedule.map((item) => (
               <article
                 key={item.id}
-                className="grid gap-1 border-b border-border p-4 last:border-0 sm:grid-cols-[9rem_1fr]"
+                className="grid gap-1 border-b border-border p-4 last:border-0 sm:grid-cols-[13rem_1fr]"
               >
-                <time className="text-sm font-semibold text-primary">
-                  {new Intl.DateTimeFormat('en', {
-                    weekday: 'short',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                    timeZone: event.data.timezone ?? 'UTC',
-                  }).format(new Date(item.startAt))}
+                <time dateTime={item.startAt} className="text-sm font-semibold text-primary">
+                  {timeRange(item.startAt, item.endAt)}
                 </time>
-                <div>
+                <div className="min-w-0 break-words">
                   <h3 className="font-semibold">{item.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{item.location}</p>
+                  {item.location && <p className="mt-1 text-sm text-muted-foreground">{item.location}</p>}
+                  {item.description && <p className="mt-1 whitespace-pre-line text-sm leading-6">{item.description}</p>}
                 </div>
               </article>
             ))}

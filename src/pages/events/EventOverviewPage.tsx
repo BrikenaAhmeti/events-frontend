@@ -328,7 +328,7 @@ export function EventOverviewPage() {
                 </div>
               </div>
               <div className="sm:col-span-2">
-                {event.status === 'PUBLISHED' && <p className="mb-3 text-sm text-muted-foreground">{t('guestUpdateEmailHint')}</p>}
+                {event.status === 'PUBLISHED' && <p className="mb-3 text-sm text-muted-foreground">{t('guestUpdateHint')}</p>}
                 <Button type="submit" loading={update.isPending}>
                   {t('save', { ns: 'common' })}
                 </Button>

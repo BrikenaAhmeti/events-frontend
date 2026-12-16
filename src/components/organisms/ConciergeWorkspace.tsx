@@ -9,6 +9,7 @@ import { ChatContent } from '../molecules/ChatContent';
 import { GuestRowsCard } from './GuestRowsCard';
 import { GuestImportDialog } from '../../features/guests/GuestImportDialog';
 import { guestLanguageLabel, guestLanguageOptions } from '../../features/guest-chat/languages';
+import { GuestEventNotifications, type GuestEventUpdate } from '../../features/guest-chat/GuestEventNotifications';
 import { GuestEventPicker, guestEventLabel, type GuestChatEvent } from '../../features/guest-chat/GuestEventPicker';
 import { downloadGuestTemplate, type GuestImportPreview, type GuestImportRow } from '../../features/guests/guest-import';
 import { apiClient } from '../../lib/api/api-client';
@@ -34,6 +35,7 @@ export function ConciergeWorkspace({
   eventId,
   guest = false,
   guestEvents = [],
+  guestUpdate,
   allowPlanning = false,
   allowGuestManage = false,
   allowGuestImport = false,
@@ -47,6 +49,7 @@ export function ConciergeWorkspace({
   eventId: string;
   guest?: boolean;
   guestEvents?: GuestChatEvent[];
+  guestUpdate?: GuestEventUpdate | null;
   allowPlanning?: boolean;
   allowGuestManage?: boolean;
   allowGuestImport?: boolean;
@@ -324,6 +327,9 @@ export function ConciergeWorkspace({
         {guest && guestEvents.length > 1 && <GuestEventPicker events={guestEvents}
           selected={selectedEvents.map(event => event.id)} onChange={setAdditionalEvents}
           disabled={send.isPending || startGuestChat.isPending} />}
+        {guest && guestUpdate !== undefined && (
+          <GuestEventNotifications key={eventId} eventId={eventId} initialUpdate={guestUpdate} />
+        )}
         {guest && guestLanguage && startGuestChat.error && (
           <p role="alert" className="mt-2 text-xs text-danger">{startGuestChat.error.message}</p>
         )}

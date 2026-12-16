@@ -93,14 +93,16 @@ UI permission checks improve navigation and action clarity; the backend remains 
 - `/app/events`, `/app/events/new`
 - `/app/events/:eventId` with overview, Concierge, guests, documents, invitations and schedule
 - `/e/:eventSlug` for general guest identification
-- `/i/:invitationToken` for one-time invitation exchange
+- `/i/:invitationToken` for personal invitation access
 - `/guest/events/:eventId` for the restricted guest experience
 
 Event setup is a guided Concierge conversation. A Super Admin first selects the client; client users stay in their own tenant. Text and optional PDF, DOCX, TXT, CSV or XLSX input is reviewed into structured details, an event type, mandatory-field follow-ups and venue facilities. Missing names receive an explicit Accept/Reject suggestion flow.
 
 The event directory is a paginated table with all-client access for the platform administrator and tenant-wide access for client users. It filters by event name, client, creator, upcoming/ongoing/past/cancelled state, a single date or a date range. Server-provided capabilities keep edit, cancel and delete actions aligned with upcoming-state and staff ownership rules.
 
-Published event workspaces show the general link and QR directly in the Concierge conversation. General and personal links both confirm name and email before opening the guest experience; closed links show not-started, ended or cancelled states. Guest access remains available through four hours after the event ends.
+Published event workspaces show the general link and QR in the Concierge conversation. Guests with a personal invitation link open the event directly. Guests using the general link confirm their name and email. Access closes four hours after the event ends.
+
+The guest page displays shared sessions in event-local time. New announcements show a dismissible notification and remain available from **Latest update** in chat. Only the acknowledged revision ID is saved locally for each event. Guests can ask “What changed?” in their own language and ask about several verified events separately.
 
 ## Brand and theme
 

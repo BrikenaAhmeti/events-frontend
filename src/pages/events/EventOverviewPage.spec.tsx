@@ -69,7 +69,7 @@ describe('EventOverviewPage editing', () => {
       http.patch('http://localhost:3000/api/v1/events/event-a', () => HttpResponse.json({ ...published, venue: 'Grand Pavilion', guestUpdateEmailsQueued: 3 })),
     );
     renderApp(<MemoryRouter initialEntries={['/app/events/event-a?edit=1']}><Routes><Route path="/app/events/:eventId" element={<Outlet context={{ event: published }} />}><Route index element={<EventOverviewPage />} /></Route></Routes></MemoryRouter>);
-    expect(await screen.findByText('Invited guests will automatically receive an email explaining any changes you save.')).toBeInTheDocument();
+    expect(await screen.findByText('Saved changes appear on the guest page and in chat. Feliam also emails invited guests and sends WhatsApp updates to eligible recipients.')).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText('Venue'));
     await userEvent.type(screen.getByLabelText('Venue'), 'Grand Pavilion');
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
