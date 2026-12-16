@@ -87,6 +87,20 @@ describe('GuestEventPage', () => {
     expect(await screen.findByText('Which language would you like to use for this chat?')).toBeInTheDocument();
   });
 
+  it('resumes a verified guest session from the shared event link without asking twice', async () => {
+    server.use(
+      http.get('http://localhost:3000/api/v1/public/events/forum', () => HttpResponse.json({
+        id: 'event-a', slug: 'forum', accessState: 'ACTIVE', hasActiveSession: true,
+      })),
+    );
+    renderApp(<MemoryRouter initialEntries={['/e/forum']}><Routes>
+      <Route path="/e/:slug" element={<PublicEventPage />} />
+      <Route path="/guest/events/event-a" element={<p>Verified guest chat</p>} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText('Verified guest chat')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your full name and email')).not.toBeInTheDocument();
+  });
+
   it('asks a guest opening a shared chat URL in a fresh browser to confirm their details', async () => {
     let accessBody: unknown;
     let identified = false;

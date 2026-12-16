@@ -38,6 +38,8 @@ describe('ConciergeWorkspace', () => {
     );
     renderApp(<ConciergeWorkspace eventId="event-a" guest />);
     expect(await screen.findByText('Which language would you like to use for this chat?')).toBeInTheDocument();
+    expect(screen.getByText(/I’m Feliam, your event assistant/)).toBeInTheDocument();
+    expect(screen.getByText(/You can switch languages at any time/)).toBeInTheDocument();
     expect(screen.queryByLabelText('Write a message…')).not.toBeInTheDocument();
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: 'Chat language' }));

@@ -442,7 +442,9 @@ export const en = {
     mode: 'Concierge mode',
     addDetails: 'Add event details',
     askQuestion: 'Ask a question',
+    guestIntroduction: 'I’m Feliam, your event assistant. Ask me about the schedule, directions or check-in.',
     chooseGuestLanguage: 'Which language would you like to use for this chat?',
+    switchGuestLanguage: 'You can switch languages at any time. Just write your next question in the language you prefer.',
     guestLanguageLabel: 'Chat language',
     selectGuestLanguage: 'Select a language',
     searchGuestLanguage: 'Search languages',
@@ -454,7 +456,7 @@ export const en = {
     uploadLimit: '20 MB maximum',
     guestAccessReady: 'Guest access is ready to share',
     guestAccessReadyDescription:
-      'Share the secure event link or QR code. Guests confirm their name and email before Concierge opens.',
+      'Guests who use the shared link or QR code confirm their name and email on the event page. Guests invited on WhatsApp can verify and chat there.',
     guestAccessQr: 'Guest access QR code',
     copyGuestLink: 'Copy link',
     downloadGuestQr: 'Download QR',
@@ -599,6 +601,7 @@ export const en = {
     send: 'Send guest invitations',
     queued: '{{count}} invitations queued',
     sendExistingWhatsApp: 'Send existing invitations on WhatsApp',
+    whatsappAccess: 'Guests can tap Start chat or reply to their WhatsApp invitation to verify access. If guests share a number, Feliam asks for their full name and email in the chat.',
     whatsappQueued: '{{count}} WhatsApp invitations queued',
     whatsappNone: 'No WhatsApp invitations are ready to send.',
     whatsappStatus: {

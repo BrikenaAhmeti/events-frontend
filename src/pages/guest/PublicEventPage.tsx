@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, MapPin } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { apiClient } from '../../lib/api/api-client';
@@ -18,6 +19,7 @@ type PublicEvent = {
   endAt: string | null;
   timezone: string | null;
   accessState: AccessState;
+  hasActiveSession?: boolean;
 };
 
 
@@ -30,7 +32,14 @@ export function PublicEventPage() {
     queryKey: ['public-event', slug],
     queryFn: ({ signal }) => apiClient.get<PublicEvent>(`/public/events/${slug}`, signal),
     retry: false,
+    refetchOnMount: 'always',
+    gcTime: 0,
   });
+  const resumeId = event.isFetchedAfterMount && event.isSuccess && event.data.accessState === 'ACTIVE' &&
+    event.data.hasActiveSession ? event.data.id : undefined;
+  useEffect(() => {
+    if (resumeId) void navigate(`/guest/events/${resumeId}`, { replace: true });
+  }, [navigate, resumeId]);
   const access = useMutation({
     mutationFn: (values: GuestIdentity) =>
       apiClient.post<{ eventId: string }>(`/public/events/${slug}/access`, values, {
@@ -44,6 +53,7 @@ export function PublicEventPage() {
   });
   const deniedState = guestAccessStateFromError(access.error);
   if (deniedState) return <GuestAccessState state={deniedState} />;
+  if (resumeId) return <div className="grid min-h-[70vh] place-items-center">{t('openingEvent')}</div>;
   if (!event.data)
     return event.isLoading ? (
       <div className="grid min-h-[70vh] place-items-center">{t('loadingEvent')}</div>

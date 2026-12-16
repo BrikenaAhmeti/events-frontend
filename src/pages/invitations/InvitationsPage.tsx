@@ -99,7 +99,9 @@ export function InvitationsPage() {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-display text-3xl">{t('title')}</h2>
-          <p className="mt-2 text-muted-foreground">{t('subtitle')}</p>
+          <p className="mt-2 max-w-2xl text-muted-foreground">
+            {t(invitations.data?.whatsappAvailable && event.status === 'PUBLISHED' ? 'whatsappAccess' : 'subtitle')}
+          </p>
         </div>
         {maySend && <div className="flex flex-wrap gap-2">
           {invitations.data?.whatsappAvailable && event.status === 'PUBLISHED' && (

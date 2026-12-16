@@ -313,6 +313,7 @@ export function ConciergeWorkspace({
         {!history.isLoading && guest && !guestLanguage && (
           <AssistantMessage wide>
             <div className="space-y-3">
+              <p className="text-sm leading-6">{t('guestIntroduction')}</p>
               <p className="text-sm font-semibold">{t('chooseGuestLanguage')}</p>
               <CustomSelect
                 value=""
@@ -324,6 +325,7 @@ export function ConciergeWorkspace({
                 disabled={startGuestChat.isPending}
                 className="max-w-sm"
               />
+              <p className="text-xs leading-5 text-muted-foreground">{t('switchGuestLanguage')}</p>
               {startGuestChat.error && <p role="alert" className="text-sm text-danger">{startGuestChat.error.message}</p>}
             </div>
           </AssistantMessage>

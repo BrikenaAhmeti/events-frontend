@@ -106,10 +106,11 @@ test('guest editor exposes more fields and keeps the save action in view', async
   await expect(more).toBeInViewport();
   await expect(save).toBeInViewport({ ratio: 1 });
   await more.click();
-  await expect.poll(() => fields.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => fields.evaluate((element: { scrollTop: number }) => element.scrollTop)).toBeGreaterThan(0);
   await expect(fields).toBeFocused();
 
-  await fields.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+  await fields.evaluate((element: { scrollHeight: number; scrollTo(x: number, y: number): void }) =>
+    element.scrollTo(0, element.scrollHeight));
   await expect(editor.getByLabel('Accessibility information')).toBeInViewport({ ratio: 1 });
   await expect(more).toBeHidden();
   await expect(save).toBeInViewport({ ratio: 1 });
@@ -163,13 +164,18 @@ test('guest confirms access and opens the mobile-first Concierge', async ({ page
       },
     }),
   );
+  await page.route(`${api}/guest/events/event-a/concierge/messages`, (route) =>
+    route.fulfill({ json: { id: null, language: null, messages: [] } }),
+  );
   await page.goto('/e/demo-event');
   await page.getByLabel('Your full name and email').fill('Avery Stone, avery@example.test');
   await page.getByRole('button', { name: 'Open Feliam' }).click();
   await expect(page.getByRole('heading', { name: 'Ask Concierge' })).toBeVisible();
+  await expect(page.getByText(/I’m Feliam, your event assistant/)).toBeVisible();
+  await expect(page.getByText(/You can switch languages at any time/)).toBeVisible();
 });
 
-test('personal invitation requires confirmation and removes the secret from the address', async ({
+test('personal invitation verifies the guest by token and removes the secret from the address', async ({
   page,
 }) => {
   const token = 'personal-invitation-token-that-is-long-enough';
@@ -177,26 +183,10 @@ test('personal invitation requires confirmation and removes the secret from the 
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/auth/csrf'))
       return route.fulfill({ json: { csrfToken: 'e2e.csrf' } });
-    if (url.pathname.endsWith('/public/invitations/preview'))
-      return route.fulfill({
-        json: {
-          event: {
-            id: 'event-a',
-            name: 'Leadership Forum',
-            category: 'CONFERENCE',
-            description: 'A private leadership forum.',
-            destination: 'Lisbon',
-            venue: 'Riverside Hall',
-            startAt: '2027-10-12T08:00:00Z',
-            endAt: '2027-10-14T18:00:00Z',
-            timezone: 'Europe/Lisbon',
-            accessState: 'ACTIVE',
-          },
-          requiresConfirmation: true,
-        },
-      });
-    if (url.pathname.endsWith('/public/invitations/exchange'))
+    if (url.pathname.endsWith('/public/invitations/exchange')) {
+      expect(route.request().postDataJSON()).toEqual({ token });
       return route.fulfill({ json: { eventId: 'event-a' } });
+    }
     if (url.pathname.endsWith('/guest/events/event-a'))
       return route.fulfill({
         json: {
@@ -225,8 +215,7 @@ test('personal invitation requires confirmation and removes the secret from the 
   });
 
   await page.goto(`/i/${token}`);
-  await page.getByLabel('Your full name and email').fill('Avery Stone, avery@example.test');
-  await page.getByRole('button', { name: 'Open Feliam' }).click();
+  await expect(page.getByLabel('Your full name and email')).not.toBeVisible();
   await expect(page).toHaveURL(/\/guest\/events\/event-a$/);
   await expect(page).not.toHaveURL(new RegExp(token));
   await expect(page.getByRole('heading', { name: 'Ask Concierge' })).toBeVisible();
@@ -335,7 +324,7 @@ test('platform administrator can search and filter the paginated all-client even
 });
 
 for (const [accessState, heading] of [
-  ['NOT_STARTED', 'This event has not started yet'],
+  ['NOT_STARTED', 'Your invitation is not available yet'],
   ['ENDED', 'This event has ended'],
   ['CANCELLED', 'This event has been cancelled'],
 ] as const) {
@@ -345,8 +334,10 @@ for (const [accessState, heading] of [
       const url = new URL(route.request().url());
       if (url.pathname.endsWith('/auth/csrf'))
         return route.fulfill({ json: { csrfToken: 'e2e.csrf' } });
-      if (url.pathname.endsWith('/public/invitations/preview'))
-        return route.fulfill({ json: { event, requiresConfirmation: true } });
+      if (url.pathname.endsWith('/public/invitations/exchange'))
+        return route.fulfill({ status: 410, json: {
+          code: `EVENT_${accessState}`, statusCode: 410, message: heading, details: {}, requestId: 'request-a',
+        } });
       if (url.pathname.endsWith('/public/events/demo-event'))
         return route.fulfill({ json: event });
       return route.fulfill({ status: 404, json: { code: 'UNMOCKED_BROWSER_REQUEST' } });
