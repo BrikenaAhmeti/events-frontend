@@ -8,6 +8,7 @@ import { ApiError, apiClient } from '../../lib/api/api-client';
 import type { ScheduleItem } from '../../types/domain';
 import { GuestAccessState, guestAccessStateFromError } from './GuestAccessState';
 import { GuestEventNotifications, type GuestEventUpdate } from '../../features/guest-chat/GuestEventNotifications';
+import type { GuestChatEvent } from '../../features/guest-chat/GuestEventPicker';
 
 type GuestEvent = {
   id: string;
@@ -27,6 +28,7 @@ type GuestEvent = {
   timezone: string | null;
   organizerName: string | null;
   accessClosesAt?: string;
+  otherEvents?: GuestChatEvent[];
   schedule: ScheduleItem[];
   latestUpdate?: GuestEventUpdate | null;
 };
@@ -103,7 +105,8 @@ export function GuestEventPage() {
         </div>
       </header>
       <div className="mt-5">
-        <ConciergeWorkspace eventId={event.data.id} guest />
+        <ConciergeWorkspace key={event.data.id} eventId={event.data.id} guest
+          guestEvents={[event.data, ...(event.data.otherEvents ?? [])]} />
       </div>
       {(event.data.venueAddress ||
         event.data.venueDetails ||

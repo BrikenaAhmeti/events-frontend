@@ -9,6 +9,7 @@ import { ChatContent } from '../molecules/ChatContent';
 import { GuestRowsCard } from './GuestRowsCard';
 import { GuestImportDialog } from '../../features/guests/GuestImportDialog';
 import { guestLanguageLabel, guestLanguageOptions } from '../../features/guest-chat/languages';
+import { GuestEventPicker, guestEventLabel, type GuestChatEvent } from '../../features/guest-chat/GuestEventPicker';
 import { downloadGuestTemplate, type GuestImportPreview, type GuestImportRow } from '../../features/guests/guest-import';
 import { apiClient } from '../../lib/api/api-client';
 import { uploadDirectly } from '../../lib/api/direct-upload';
@@ -17,7 +18,7 @@ import { documentKeys, eventKeys, guestKeys, invitationKeys } from '../../lib/ap
 import { useEventSocket } from '../../lib/websocket/use-event-socket';
 import { CustomSelect } from '../molecules/CustomSelect';
 
-type Message = { id: string; role: 'USER' | 'CONCIERGE'; content: string; failed?: boolean };
+type Message = { id: string; role: 'USER' | 'CONCIERGE'; content: string; failed?: boolean; eventLabel?: string };
 type ConciergeStreamEvent =
   | { type: 'language'; language: string }
   | { type: 'status'; messageId: string; status: 'PROCESSING' }
@@ -32,6 +33,7 @@ const isQuestion = (content: string) =>
 export function ConciergeWorkspace({
   eventId,
   guest = false,
+  guestEvents = [],
   allowPlanning = false,
   allowGuestManage = false,
   allowGuestImport = false,
@@ -44,6 +46,7 @@ export function ConciergeWorkspace({
 }: {
   eventId: string;
   guest?: boolean;
+  guestEvents?: GuestChatEvent[];
   allowPlanning?: boolean;
   allowGuestManage?: boolean;
   allowGuestImport?: boolean;
@@ -64,6 +67,8 @@ export function ConciergeWorkspace({
   const [publishWithInvitations, setPublishWithInvitations] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
   const [guestLanguage, setGuestLanguage] = useState<string | null>(null);
+  const [additionalEvents, setAdditionalEvents] = useState<string[]>([]);
+  const selectedEvents = guestEvents.filter(event => event.id === eventId || additionalEvents.includes(event.id));
   const [hasStreamingText, setHasStreamingText] = useState(false);
   const sharingAccess = Boolean(shareAccess && messages.length === 0);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -96,6 +101,7 @@ export function ConciergeWorkspace({
       `/guest/events/${eventId}/concierge/chats`, { language },
     ),
     onSuccess: (chat) => {
+      if (guestLanguage) setAdditionalEvents([]);
       setGuestLanguage(chat.language);
       setMessages([]);
       setMessage('');
@@ -163,6 +169,24 @@ export function ConciergeWorkspace({
   const socket = useEventSocket(eventId, socketEvent, !guest);
   const send = useMutation({
     mutationFn: async (content: string) => {
+      if (guest && selectedEvents.length > 1) {
+        // Each request uses the selected event's own session and history.
+        const answers = await Promise.all(selectedEvents.map(async (event): Promise<Message> => {
+          const eventLabel = guestEventLabel(event);
+          try {
+            const result = await apiClient.post<{ message: Message }>(
+              `/guest/events/${event.id}/concierge/messages`, { message: content }, { skipRefresh: true },
+            );
+            if (event.id !== eventId) queryClient.removeQueries({ queryKey: ['concierge', event.id, 'guest'], type: 'inactive' });
+            return { ...result.message, eventLabel };
+          } catch {
+            void queryClient.invalidateQueries({ queryKey: ['guest-event', eventId] });
+            return { id: crypto.randomUUID(), role: 'CONCIERGE', eventLabel, content: t('eventReplyUnavailable'), failed: true };
+          }
+        }));
+        setMessages(current => [...current, ...answers]);
+        return { streamed: true as const };
+      }
       if (!guest && allowPlanning && !isQuestion(content))
         return apiClient.post<{
           applied: boolean;
@@ -297,6 +321,9 @@ export function ConciergeWorkspace({
             </span>
           )}
         </div>
+        {guest && guestEvents.length > 1 && <GuestEventPicker events={guestEvents}
+          selected={selectedEvents.map(event => event.id)} onChange={setAdditionalEvents}
+          disabled={send.isPending || startGuestChat.isPending} />}
         {guest && guestLanguage && startGuestChat.error && (
           <p role="alert" className="mt-2 text-xs text-danger">{startGuestChat.error.message}</p>
         )}
@@ -362,6 +389,7 @@ export function ConciergeWorkspace({
           ) : (
             <AssistantMessage key={item.id} danger={item.failed}>
               <div className="text-sm leading-6">
+                {item.eventLabel && <p className="mb-1 font-semibold">{item.eventLabel}</p>}
                 {item.content === t('updated') && (
                   <CheckCircle2 className="mb-2 size-5 text-success" />
                 )}

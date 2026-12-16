@@ -175,6 +175,48 @@ test('guest confirms access and opens the mobile-first Concierge', async ({ page
   await expect(page.getByText(/You can switch languages at any time/)).toBeVisible();
 });
 
+test('guest selects multiple events, sees separate replies and can open another verified chat', async ({ page }) => {
+  const events = ['East Hall', 'West Hall', 'Main Stage'].map((venue, index) => ({
+    id: 'event-' + index, venue, name: index === 2 ? 'Festival' : 'Design Forum',
+    category: 'CONFERENCE', organizerName: index === 2 ? 'Partner' : 'Design Studio',
+    startAt: '2027-06-10T10:00:00Z', timezone: 'Europe/Athens', schedule: [],
+  }));
+  const asked: string[] = [];
+  await page.route(`${api}/**`, async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/auth/csrf')) return route.fulfill({ json: { csrfToken: 'e2e.csrf' } });
+    const event = events.find(item => path.includes('/guest/events/' + item.id));
+    if (!event) return route.fulfill({ status: 404 });
+    if (path.endsWith('/updates')) return route.fulfill({ json: { latestUpdate: null } });
+    if (path.endsWith('/messages')) {
+      if (route.request().method() === 'GET')
+        return route.fulfill({ json: { language: 'en', messages: [] } });
+      expect(route.request().postDataJSON()).toEqual({ message: 'Where is registration?' });
+      asked.push(event.id);
+      return route.fulfill({ json: { message: {
+        id: event.id, role: 'CONCIERGE', content: 'Registration is in ' + event.venue + '.',
+      } } });
+    }
+    return route.fulfill({ json: { ...event, otherEvents: events.filter(item => item.id !== event.id) } });
+  });
+  await page.goto('/guest/events/event-0');
+  await page.getByText('Ask about Design Forum', { exact: true }).click();
+  await page.getByRole('checkbox', { name: /West Hall/ }).check();
+  await page.getByText('Asking about 2 events').click();
+  await page.getByLabel('Write a message…').fill('Where is registration?');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Registration is in East Hall.')).toBeVisible();
+  await expect(page.getByText('Registration is in West Hall.')).toBeVisible();
+  expect(asked.sort()).toEqual(['event-0', 'event-1']);
+  await page.getByText('Asking about 2 events').click();
+  await page.getByRole('button', { name: 'Select all events' }).click();
+  await expect(page.getByText('Asking about 3 events')).toBeVisible();
+  await page.getByRole('link', { name: /Open chat for Festival/ }).click();
+  await expect(page.getByRole('heading', { name: 'Festival' })).toBeVisible();
+  await expect(page.getByText('Registration is in East Hall.')).not.toBeVisible();
+  await expect(page.getByLabel('Your full name and email')).not.toBeVisible();
+});
+
 test('personal invitation verifies the guest by token and removes the secret from the address', async ({
   page,
 }) => {
